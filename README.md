@@ -1,6 +1,6 @@
 # Strata
 
-A C++20 limit order book simulator for studying execution priority, memory allocation and the probability of a resting bid filling before the best ask disappears.
+A C++ limit order book simulator for studying execution priority, memory allocation and the probability of a resting bid filling before the best ask disappears.
 
 The [matching engine](include/strata/book.hpp) keeps a FIFO queue at each price and indexes live orders by ID. Reducing an order at the same price preserves its position. Increasing its size sends it to the back of the queue. The [example session](examples/session.txt) exercises that rule, a rejected fill-or-kill order and a market order that crosses two price levels. Compare the [expected trades](examples/expected.txt) with the replay output.
 
