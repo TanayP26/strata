@@ -1,0 +1,10 @@
+# Two sellers share a price. Increasing quantity costs priority.
+LIMIT 1 S 101 5 GTC
+LIMIT 2 S 101 3 GTC
+AMEND 1 101 6
+LIMIT 3 S 102 4 GTC
+LIMIT 4 B 102 14 FOK
+LIMIT 5 B 101 5 IOC
+MARKET 6 B 6
+CANCEL 3
+LIMIT 7 B 99 8 GTC

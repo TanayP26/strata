@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strata • Queue research</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f4ef;color:#152f33;font:16px/1.46 system-ui;margin:0}main{max-width:1070px;padding:28px 32px 60px;margin:auto}header,section,.controls,.key,.metrics{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}header{border-bottom:2px solid;padding-bottom:16px}b.logo{font-size:24px;letter-spacing:0.3px}small,label,header span,.tag{font:600 12px/1.4 monospace;letter-spacing:1px;text-transform:uppercase}h1{font:normal clamp(34px,5vw,62px)/1.1 Georgia;margin:32px 0 10px;letter-spacing:-1.6px}p{margin:6px 0 18px;max-width:790px}h2{font:normal 26px Georgia;margin:0 0 16px}select{display:block;margin-top:6px;background:white;border:1px solid #acbdb8;padding:9px;color:inherit;font:16px system-ui;width:100%;border-radius:4px}label,.metrics div{flex:1;min-width:130px}.controls{margin:24px 0}.panel{padding:24px;background:white;border-radius:8px;border:1px solid #dce0d9}section{align-items:stretch}.left{flex:1.7;min-width:0}.right{flex:1;background:#123b40;color:white;min-width:265px}.row{display:grid;grid-template-columns:58px 1fr 64px;align-items:center;gap:10px;margin:14px 0;font:14px monospace}.row button{padding:7px;border-radius:4px;cursor:pointer;background:white;color:inherit;border:1px solid #c0ceca;font:inherit}.row button[aria-pressed=true]{background:#153b40;color:white}.bar{display:flex;overflow:hidden;border-radius:3px;height:25px}.key{justify-content:start;font-size:13px;gap:14px}.key i{display:inline-block;width:10px;height:10px;margin-right:6px}.value{font:50px Georgia;color:#a0f2d9;margin:10px 0}.right p{font-size:15px;color:#dbedeb}.metrics{padding:22px 0;margin-top:24px;border-top:1px solid #a5b9b4}.metrics b{display:block;font:30px Georgia;margin-bottom:3px}.foot{font-size:14px;color:#405658}.hint{color:#486764;font-size:13px;margin:16px 0 0}footer{margin-top:28px;padding-top:18px;border-top:1px solid #a5b9b4}a{color:inherit} @media(max-width:760px){main{padding:20px 14px}section{display:block}.panel{padding:18px}.right{margin-top:15px}.row{grid-template-columns:40px 1fr 58px;gap:6px}header span{font-size:10px}}
+</style>
+<main>
+<header><b class="logo">Strata</b><span>01 / Limit order book research</span></header>
+<h1>Will the bid fill in time?</h1>
+<p>A unit buy order waits at the best bid. It must reach the front and trade before the best ask disappears or the clock runs out. Change the starting conditions to explore 72 synthetic scenarios.</p>
+<div class="controls">
+<label>Initial activity<select id="z"><option value="0">Quiet</option><option value="1">Busy</option></select></label>
+<label>Time limit<select id="t"><option value="0.25">250 ms</option><option value="1" selected>1 second</option><option value="2">2 seconds</option></select></label>
+<label>Orders at best ask<select id="b"><option>2</option><option selected>5</option><option>10</option></select></label>
+</div>
+<section>
+<div class="panel left"><h2>Outcome by queue position</h2>
+<div class="key"><span><i style="background:#087e74"></i>Bid fills</span><span><i style="background:#efac58"></i>Ask disappears</span><span><i style="background:#dae1df"></i>Time expires</span></div>
+<div id="chart"></div><p class="hint">Select the number of orders ahead on the left. The percentage on the right is the probability of a fill.</p></div>
+<div class="panel right" aria-live="polite" id="detail"></div>
+</section>
+<div class="metrics" id="metrics"></div>
+<p class="foot" id="validation"></p>
+<footer><h2>How to read the experiment</h2>
+<p class="foot">A continuous-time Markov chain switches between quiet and busy periods. Orders can trade or cancel, and the best ask can gain new orders up to a depth of 16. The initial activity setting is allowed to change during each path. All intensities are assumptions. The simulation checks the mathematics under those assumptions.</p>
+<p class="foot" id="bench"></p>
+<small>Strata / C++20 • Synthetic data • Offline research demo</small></footer></main>
+<script>
+const data=DATA_ROWS,stats=STATS_JSON,el=id=>document.getElementById(id),pc=x=>(100*x).toFixed(2)+'%';
+let pos=4;
+function draw(){
+const rows=data.filter(x=>x.regime==el('z').value && x.seconds==el('t').value && x.ask==el('b').value);
+el('chart').innerHTML=rows.map(r=>`<div class="row"><button aria-pressed="${pos==r.ahead}" aria-label="${r.ahead} orders ahead" onclick="pos=${r.ahead};draw();this.blur();document.querySelector('[aria-pressed=true]').focus()">${r.ahead}</button><div class="bar" role="img" aria-label="Fill ${pc(r.fill)}, ask gone ${pc(r.ask_gone)}, timeout ${pc(r.timeout)}">${[r.fill,r.ask_gone,r.timeout].map((v,i)=>'<i style="width:'+pc(v)+';background:'+['#087e74','#efac58','#dae1df'][i]+'"></i>').join('')}</div><b>${pc(r.fill)}</b></div>`).join('');
+const r=rows.find(r=>r.ahead==pos);
+el('detail').innerHTML=`<div class="tag">${pos} ahead / Fill probability</div><div class="value">${pc(r.fill)}</div><p>Ask disappears ${pc(r.ask_gone)}<br>Time expires ${pc(r.timeout)}</p><p>A 1% rise in sell market order intensity adds about ${r.d_fill_d_scale.toFixed(3)} percentage points to the fill probability, using the local derivative.</p><small>${r.paths?'Simulation '+pc(r.mc_fill)+'<br>95% Wilson interval '+pc(r.ci_low)+' – '+pc(r.ci_high):'Model only • no simulation for this row'}</small>`;
+}
+document.querySelectorAll('select').forEach(x=>x.onchange=draw);draw();
+el('metrics').innerHTML=[[stats.paths.toLocaleString('en-US'),'Simulated paths'],[stats.covered+' / '+stats.n,'Within 95% interval'],[(100*stats.err).toFixed(3)+' pp','Max fill discrepancy']].map(x=>'<div><b>'+x[0]+'</b><small>'+x[1]+'</small></div>').join('');
+el('validation').textContent='Eight one-second scenarios start with five orders at the ask. Each estimate comes from 50,000 independent simulated paths through the matching engine. The intervals quantify sampling noise only.';
+el('bench').textContent='In the bundled five-trial synthetic benchmark, the median throughput was '+(stats.speed/1e6).toFixed(2)+' million commands/s and the median p99 was '+stats.p99+' ns. The command mix is repetitive and timed in memory. Networking, disk writes and market feeds are excluded.';
+</script></html>

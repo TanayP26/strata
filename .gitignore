@@ -1,0 +1,8 @@
+/build*/
+/sanitize/
+/out/
+.vs/
+.idea/
+__pycache__/
+*.exe
+/runs/

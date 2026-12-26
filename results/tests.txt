@@ -1,0 +1,2 @@
+PASS: boundary cases and 100000 differential commands
+PASS: probability mass, monotonicity, two analytic limits, 288 sensitivities, Monte Carlo
