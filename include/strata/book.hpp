@@ -164,13 +164,29 @@ class Book {
         return submit({id, side, side == Side::buy ? std::numeric_limits<Price>::max() : 1, q},
                       Tif::ioc, tape);
     }
-    // Same-price reductions keep priority. All other amendments re-enter.
+    // An unchanged price cannot cross the spread in a resting book.
+    // Increasing size loses FIFO priority but leaves the ID and slot live.
     Result amend(Id id, Price price, Qty qty, std::vector<Trade> &tape) {
         if (price <= 0 || !qty)
             throw std::invalid_argument("invalid amendment");
-        auto &o = arena[live.at(id)].o;
-        if (o.price == price && qty <= o.qty) {
-            ladder(o.side).at(price).total -= o.qty - qty;
+        const Index i = live.at(id);
+        auto &node = arena[i];
+        auto &o = node.o;
+        if (o.price == price) {
+            auto &level = ladder(o.side).at(price);
+            if (qty > o.qty && i != level.tail) {
+                // A non-tail node always has a successor, even at the head.
+                if (node.prev)
+                    arena[node.prev].next = node.next;
+                else
+                    level.head = node.next;
+                arena[node.next].prev = node.prev;
+                node.prev = level.tail;
+                node.next = 0;
+                arena[level.tail].next = i;
+                level.tail = i;
+            }
+            level.total = level.total - o.qty + qty;
             o.qty = qty;
             return {0, qty, 0};
         }

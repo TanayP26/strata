@@ -16,11 +16,25 @@ On Linux use `python3 tools/run.py`. The script builds in Release mode, runs CTe
 
 To inspect the recorded run, download [Strata_v2.html](Strata_v2.html) and open it locally. Regenerate it from the two tracked CSVs with `python tools/v2.py`.
 
+## Same-price amendments
+
+Increasing an order's size forfeits time priority. A resting order at an unchanged price cannot cross the opposite quote because the book is uncrossed between commands. Strata can therefore move its existing slot to the back of the FIFO without matching it again. For example, increasing B in [A, B, C] produces [A, C, B]. A reduction leaves the queue unchanged. Price changes still go through cancel and resubmit because they can produce trades.
+
+The [implementation](include/strata/book.hpp) keeps the ID index intact and updates the level total by subtracting the old quantity before adding the new one. Relinking takes constant time. Finding the level still costs O(log L) for L active prices on that side, plus an expected constant-time ID lookup. The [priority test](tests/test.cpp) blocks new allocations through the book's memory resource after setup and verifies FIFO order on both sides.
+
+### Reproduce the comparison
+
+After running the build above, use `./build-v2/strata_amend` on Linux or `.\build-v2\strata_amend.exe` on Windows. The [benchmark](benchmarks/amend.cpp) runs two strategies in the same binary. It alternates which runs first and checks all 4,096 orders in FIFO order after each pair. The baseline calls cancel and submit directly with the side already known. This isolates the two strategies without rebuilding a historical revision.
+
+[Recorded run](results/amend.csv) on a shared Linux host, AMD EPYC 9V74, GCC 14.2.0, C++20, -O3 -DNDEBUG. Each of 12 seeds generates 262,144 random size increases across 64 bid levels. Setup, input generation and snapshot checks are outside the timer. The time columns give elapsed nanoseconds per operation averaged over the whole trace.
+
+The median of the 12 paired time ratios (cancel and submit divided by in-place amend) was **2.60×**, ranging from 1.36× to 6.35×. Scheduling and CPU frequency were uncontrolled. This experiment isolates increases at the same price. It gives no estimate of whole-engine speedup under mixed order flow.
+
 ## Allocator benchmark
 
 The [benchmark](include/strata/experiment.hpp) replays six seeded synthetic streams, each with 8,192 warm-up commands and 256,000 measured commands. Each pair uses the same indexed arena for orders. Only the price maps and the live-order hash table switch between `std::pmr::new_delete_resource` and `std::pmr::unsynchronized_pool_resource`. The first allocator alternates across seeds. Both runs must agree on trade digests and final order queues.
 
-[Windows measurements](results/mixed.csv) on an Intel Core i7-14700HX with GCC 16.2.0, MSYS2 UCRT64, Release build. Each cell gives the median across six seeds.
+[Windows measurements](results/mixed.csv) from [before the amendment change](https://github.com/TanayP26/strata/commit/94b15e5e4a476db2a8700b2c29522237cb725f47), recorded on an Intel Core i7-14700HX with GCC 16.2.0, MSYS2 UCRT64, Release build. Each cell gives the median across six seeds.
 
 | Metric | Default | Pool |
 |---|---:|---:|

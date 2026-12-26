@@ -157,9 +157,56 @@ void analytics() {
     CHECK(mc.fills + mc.gone + mc.expired == 20000);
     CHECK(std::abs(mc.fills / 20000. - base.at(4, 5).fill) < 0.02);
 }
+// Block fresh PMR allocations after setup: erasing and reinserting an ID
+// would require a new hash node and fail this test.
+class GuardResource final : public std::pmr::memory_resource {
+    void *do_allocate(std::size_t bytes, std::size_t alignment) override {
+        if (blocked)
+            throw std::bad_alloc();
+        return std::pmr::new_delete_resource()->allocate(bytes, alignment);
+    }
+    void do_deallocate(void *p, std::size_t bytes, std::size_t alignment) override {
+        std::pmr::new_delete_resource()->deallocate(p, bytes, alignment);
+    }
+    bool do_is_equal(const std::pmr::memory_resource &other) const noexcept override {
+        return this == &other;
+    }
+  public:
+    bool blocked = false;
+};
+
+void same_price_priority() {
+    for (auto side : {Side::buy, Side::sell}) {
+        GuardResource resource;
+        Book book(1, &resource);
+        std::vector<Trade> tape;
+        for (Id i = 1; i <= 3; ++i)
+            book.submit({i, side, 100, 2}, Tif::gtc, tape);
+        resource.blocked = true;
+        CHECK(book.amend(2, 100, 3, tape) == Result{0, 3, 0}); // middle
+        CHECK(book.snapshot() == std::vector<Order>{{1, side, 100, 2},
+                                                     {3, side, 100, 2},
+                                                     {2, side, 100, 3}});
+        book.amend(1, 100, 4, tape); // head
+        book.amend(1, 100, 5, tape); // tail
+        book.amend(3, 100, 1, tape); // reduction
+        book.amend(2, 100, 3, tape); // unchanged
+        CHECK(tape.empty());
+        CHECK(book.snapshot() == std::vector<Order>{{3, side, 100, 1},
+                                                     {2, side, 100, 3},
+                                                     {1, side, 100, 5}});
+        auto other = side == Side::buy ? Side::sell : Side::buy;
+        CHECK(book.submit({4, other, 100, 4}, Tif::fok, tape).filled == 4);
+        CHECK(tape.size() == 2 && tape[0].maker == 3 && tape[1].maker == 2);
+        book.amend(1, 100, 6, tape); // singleton
+        CHECK(book.snapshot() == std::vector<Order>{{1, side, 100, 6}});
+        CHECK(book.cancel(1) && book.snapshot().empty());
+    }
+}
 } // namespace
 int main() try {
     boundaries();
+    same_price_priority();
     auto trace = lab::generate(12800, 78);
     auto other = lab::generate(12800, 78);
     CHECK(trace.final_state == other.final_state && trace.multi_level > 0);
