@@ -1,0 +1,47 @@
+name: Strata terminal
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: strata-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test native engine
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+      - name: Compile and test WebAssembly
+        run: |
+          git clone --depth 1 --branch 4.0.10 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.10
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          mkdir -p _site
+          em++ -Iinclude -std=c++20 -O3 -fexceptions web/bridge.cpp --no-entry -sMODULARIZE -sEXPORT_NAME=Strata -sALLOW_MEMORY_GROWTH -sEXPORTED_FUNCTIONS=_command,_study -sEXPORTED_RUNTIME_METHODS=UTF8ToString -o _site/engine.js
+          node web/check.cjs
+          cp web/index.html web/style.css web/app.js results/{mixed,amend,amend_windows}.csv _site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

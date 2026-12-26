@@ -1,4 +1,10 @@
 # Strata
+ 
+[**Launch the interactive terminal →**](https://tanayp26.github.io/strata/)
+
+[![C++ correctness](https://github.com/TanayP26/strata/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TanayP26/strata/actions/workflows/ci.yml) [![WebAssembly and Pages](https://github.com/TanayP26/strata/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/TanayP26/strata/actions/workflows/pages.yml)
+
+Submit the default buy to see three FIFO fills, then select a price level to amend or cancel an order. Research runs the C++ queue model and Monte Carlo sampler in WebAssembly. Benchmarks display recorded native results. All orders are synthetic and reset on reload.
 
 A C++ limit order book simulator for studying execution priority, memory allocation and the probability of a resting bid filling before the best ask disappears.
 

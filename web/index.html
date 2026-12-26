@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strata · Market microstructure lab</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="row wrap">
+<div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" fill="currentColor"><path d="M0 24 5 15H12L7 24ZM10 24 20 6H27L17 24ZM20 24 25 15H30L25 24Z"/></svg>Strata</div>
+<nav><button data-tab="book" class="active">Simulator</button><button data-tab="lab">Research</button><button data-tab="perf">Benchmarks</button></nav>
+<a class="source" href="https://github.com/TanayP26/strata">GitHub ↗</a></div></header>
+<main class="wrap">
+<section id="book">
+<div class="heading"><div><small>01 &nbsp;/&nbsp; Exchange simulator</small><h1>Limit order book</h1></div><button id="reset">↻ &nbsp; Reset book</button></div>
+<div class="strip"><strong>STR / USD</strong><small>Synthetic</small><span>Best bid <b id="bid" class="green"></b></span><span>Best ask <b id="ask" class="red"></b></span><span>Spread <b id="spread"></b></span><span>Last trade <b id="last"></b></span></div>
+<div class="grid">
+<article class="ladder"><h2>Order book <small>Price levels</small></h2>
+<div class="level label"><span>Price ($)</span><span>Size</span><span>Orders</span></div>
+<div id="asks"></div><div class="mid" id="mid"></div><div id="bids"></div>
+</article>
+<div class="center">
+<article><h2>Market depth <small> Cumulative units</small></h2>
+<div id="chart"></div><div class="legend"><span class="green">● Bids</span><span class="red">● Asks</span><span id="volume"></span></div></article>
+<article><h2>Trade tape <small id="fills">0 fills</small></h2><div class="scroll"><table><thead><tr><th>Maker</th><th>Taker</th><th>Price ($)</th><th>Size</th></tr></thead><tbody id="tape"></tbody></table></div></article>
+</div>
+<article class="ticket"><h2>Order entry</h2>
+<form id="ticket">
+<div class="switch"><button type="button" id="buy" class="buy">Buy</button><button type="button" id="sell">Sell</button></div>
+<label>Order type<select id="kind"><option>Limit</option><option>Market</option></select></label>
+<label>Time in force<select id="tif"><option>GTC · Good till cancelled</option><option>IOC · Immediate or cancel</option><option>FOK · Fill or kill</option></select></label>
+<div class="twocol"><label>Limit price ($)<input type="number" min=".01" max="99999.99" step=".01" value="100.01" id="price" required></label><label>Quantity<input type="number" min="1" max="1000000" value="40" id="qty" required></label></div>
+<button class="primary" id="submit" disabled>Place buy order</button>
+<div id="receipt" role="status">Loading C++ engine…</div></form></article>
+</div>
+<article class="queue"><h2>FIFO queue <select id="level" aria-label="Select price level"></select></h2>
+<p>Select a price in the book to inspect its queue. Increasing size moves an order to the back. A price change can trigger a trade.</p>
+<div id="fifo"></div></article>
+</section>
+<section id="lab" hidden>
+<div class="heading"><div><small>02 &nbsp;/&nbsp; Stochastic model</small><h1>Will the bid fill?</h1></div><a href="https://github.com/TanayP26/strata/blob/main/docs/MATH.md">Model notes ↗</a></div>
+<p>Race a resting bid against ask depletion and a deadline. This independent experiment starts with five unit asks and switches between quiet and busy markets.</p>
+<div class="split"><article><h2>Initial conditions</h2><form id="params">
+<label>Starting regime<select id="regime"><option>Quiet</option><option>Busy</option></select></label>
+<label>Orders ahead <output></output><input type="range" id="ahead" min="0" max="8" value="4"></label>
+<label>Deadline (seconds) <output></output><input type="range" id="time" min=".25" max="2" step=".25" value="1"></label>
+<label>Market sells / second <output></output><input type="range" id="hit" min="1" max="20" value="3"></label>
+<label>New asks / second <output></output><input type="range" id="join" min="0" max="12" value="2"></label>
+<p>Rates apply to the selected regime. The other regime keeps its default rates.</p>
+<button class="primary" id="run" disabled>Run 10,000 new paths</button></form></article>
+<div class="center"><article><h2>Execution probability <small>Cap 16</small></h2><div id="prob" aria-live="polite"></div></article>
+<article><h2>Queue cap convergence <small>Reference 64</small></h2><div id="convergence"></div></article></div></div>
+</section>
+<section id="perf" hidden>
+<div class="heading"><div><small>03 &nbsp;/&nbsp; Recorded experiments</small><h1>Performance benchmarks</h1></div><a href="https://github.com/TanayP26/strata/tree/main/results">Raw data ↗</a></div>
+<p>Native C++ measurements on synthetic workloads. These charts use recorded CSVs. Browser speed does not affect the results.</p>
+<div class="twocol panels">
+<article><h2>Same-price size increases</h2><select id="platform" aria-label="Platform"><option>Windows · Core i7-14700HX</option><option>Linux · AMD EPYC 9V74</option></select><div id="amends"></div><p>Each seed runs 262,144 increases per strategy. Speedup is the median of paired ratios. The machines and compilers differ.</p></article>
+<article><h2>Memory allocation · Windows</h2><select id="metric" aria-label="Metric"><option value="commands_per_second">Throughput · million commands/s</option><option value="median_batch_mean_ns">Median batch mean · ns/command</option><option value="p99_batch_mean_ns">P99 batch mean · ns/command</option></select><div id="allocator"></div><p>Each stream runs 256,000 commands per allocator. Timing percentiles describe averages of 64-command batches. This run predates the amendment optimisation.</p></article>
+</div>
+</section>
+<footer><span id="status" role="status">Starting WebAssembly…</span><a href="https://github.com/TanayP26/strata/actions/workflows/ci.yml"><img src="https://github.com/TanayP26/strata/actions/workflows/ci.yml/badge.svg?branch=main" alt="C++ correctness checks ↗"></a><a href="https://github.com/TanayP26/strata/actions/workflows/pages.yml"><img src="https://github.com/TanayP26/strata/actions/workflows/pages.yml/badge.svg?branch=main" alt="WebAssembly tests & deployment ↗"></a></footer>
+</main>
+</body></html>
