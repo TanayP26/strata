@@ -1,4 +1,4 @@
-"""Build a self-contained report using Python's standard library."""
+"""a self-contained report using Python's standard library."""
 import csv, json, sys
 from pathlib import Path
 base=Path(__file__).resolve().parents[1]
