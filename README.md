@@ -26,9 +26,18 @@ The [implementation](include/strata/book.hpp) keeps the ID index intact and upda
 
 After running the build above, use `./build-v2/strata_amend` on Linux or `.\build-v2\strata_amend.exe` on Windows. The [benchmark](benchmarks/amend.cpp) runs two strategies in the same binary. It alternates which runs first and checks all 4,096 orders in FIFO order after each pair. The baseline calls cancel and submit directly with the side already known. This isolates the two strategies without rebuilding a historical revision.
 
-[Recorded run](results/amend.csv) on a shared Linux host, AMD EPYC 9V74, GCC 14.2.0, C++20, -O3 -DNDEBUG. Each of 12 seeds generates 262,144 random size increases across 64 bid levels. Setup, input generation and snapshot checks are outside the timer. The time columns give elapsed nanoseconds per operation averaged over the whole trace.
+### Same-price increases on Windows and Linux
 
-The median of the 12 paired time ratios (cancel and submit divided by in-place amend) was **2.60×**, ranging from 1.36× to 6.35×. Scheduling and CPU frequency were uncontrolled. This experiment isolates increases at the same price. It gives no estimate of whole-engine speedup under mixed order flow.
+Each seed generates 262,144 increases across 64 bid levels. Both strategies process the same 12 traces per platform, or 3,145,728 updates per strategy. Timing excludes setup, input generation and final queue checks. Both strategies produced identical final queues on every trace.
+
+| Run and raw data | Cancel + submit (ns/op) | In-place (ns/op) | Median paired speedup | Range |
+|---|---:|---:|---:|---:|
+| [Windows](results/amend_windows.csv) · Intel Core i7-14700HX · GCC 16.2.0, MSYS2 UCRT64 Release | 103.11 | 35.44 | **2.95×** | 2.59–3.27× |
+| [Linux](results/amend.csv) · AMD EPYC 9V74 · GCC 14.2.0, -O3 -DNDEBUG | 203.37 | 66.08 | **2.60×** | 1.36–6.35× |
+
+The time columns report the median of the 12 trace averages. For speedup, divide the baseline time by the in-place time **within each seed**, then take the median of those ratios. Dividing the two displayed median times gives a different statistic.
+
+In-place amendment won all 12 pairs on each platform. Hardware and compiler versions differed, and scheduling and CPU frequency were uncontrolled. These measurements isolate same-price increases. They do not estimate the throughput improvement for a mixed order stream.
 
 ## Allocator benchmark
 
