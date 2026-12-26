@@ -61,5 +61,18 @@ For $a=4,b=5,z=0,T=1$, $v=0.4831582$ and $\partial_x v=0.5203835$. Increasing bo
 * With $a=0,b=1$ and only two market clocks, the probability of a sell arriving first by time $T$ is $s(1-e^{-(s+u)T})/(s+u)$. This follows by integrating $s e^{-(s+u)t}$.
 * With only sell arrivals, a fill requires at least $a+1$ arrivals. The Poisson tail is $1-e^{-sT}\sum_{k=0}^a(sT)^k/k!$. At scale one its derivative is $sT$ times the probability of exactly $a$ arrivals.
 * The simulation draws a holding time $-\log U/R$ for total rate $R$, then picks an event with probability proportional to each clock. Market orders hit the actual FIFO. Cancellations select a live ID uniformly on the chosen side. The sampler uses neither generator rows nor Poisson-series weights.
-* Wilson intervals are marginal 95% binomial intervals. For observed proportion $p$, sample size $n$ and $z=1.95996$, use $(p+z^2/(2n)\pm z\sqrt{p(1-p)/n+z^2/(4n^2)})/(1+z^2/n)$. Observing eight out of eight intervals covering the solver is a diagnostic, not a simultaneous coverage guarantee.
+* Wilson intervals are marginal 95% binomial intervals. For observed proportion $p$, sample size $n$ and $z=1.95996$, use $(p+z^2/(2n)\pm z\sqrt{p(1-p)/n+z^2/(4n^2)})/(1+z^2/n)$. Each interval applies to one scenario. Coverage across all eight scenarios requires a separate analysis.
 * Queue monotonicity follows by coupling extra orders ahead to the same stream of market arrivals and independent lifetimes. Every original order has the same cancellation clock in both systems. An extra order can consume a sell or disappear, but cannot advance the tagged bid relative to the shorter queue.
+
+## 6. Error from limiting the ask queue
+
+Couple both queues using the same activity state, arriving sells, buys and potential ask births. Pair the smaller queue's cancellation clocks with an equal number in the larger queue. Extra asks have their own clocks. The larger queue cannot deplete first. Holding the bid process fixed, fill probability is nondecreasing with cap. The solver checks this numerically with tolerance 1e-12.
+
+Before the capped and unbounded models can diverge at cap 64, at least 60 arrivals must occur from an initial five asks. All ask births can be obtained by thinning a Poisson clock of rate 4/s, so a two-second horizon has dominating mean 8. For k greater than the mean m, the exponential moment bound is
+
+$$
+P(N\ge k)\le \exp(k-m+k\log(m/k)).
+$$
+
+At k=60 this is approximately 1.2013 × 10⁻³⁰, an upper bound on reference truncation due to the cap alone. It excludes numerical error and model misspecification. Poisson series truncation is recorded separately. Differences near floating-point precision should not be ranked.
+

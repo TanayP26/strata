@@ -24,7 +24,7 @@ require({(float(r['seconds']),int(r['regime']),int(r['ahead']),int(r['cap'])) fo
 template=(base/'tools/v2.html').read_text(encoding='utf8')
 def encode(rows):return json.dumps(rows).replace('<',r'\u003c')
 page=template.replace('MIXED_DATA',encode(m)).replace('DEPTH_DATA',encode(d))
-label='Linux sample · GCC 14.2' if len(sys.argv)==1 else 'Local run'
+label='Windows · Core i7-14700HX · GCC 16.2.0' if len(sys.argv)==1 else 'Local run'
 target=base/'Strata_v2.html' if len(sys.argv)==1 else folder/'Strata_local_v2.html'
 target.write_text(page.replace('RUN_LABEL',label),encoding='utf8')
 print('Verified six paired digests and 216 depth cases.',target)
